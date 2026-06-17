@@ -1,0 +1,43 @@
+{
+  "logGroupName": "/ecs/academic-guide-ai",
+  "retentionInDays": 30,
+  "metricFilters": [
+    {
+      "filterName": "ErrorCount",
+      "filterPattern": "ERROR",
+      "metricTransformations": [
+        {
+          "metricName": "AcademicGuideAI-ErrorCount",
+          "metricNamespace": "AcademicGuideAI",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ]
+    },
+    {
+      "filterName": "APILatency",
+      "filterPattern": "[timestamp, level, logger, message=\"*latency*\"]",
+      "metricTransformations": [
+        {
+          "metricName": "AcademicGuideAI-APILatency",
+          "metricNamespace": "AcademicGuideAI",
+          "metricValue": "$latency",
+          "defaultValue": 0
+        }
+      ]
+    }
+  ],
+  "alarms": [
+    {
+      "alarmName": "AcademicGuideAI-HighErrorRate",
+      "metricName": "AcademicGuideAI-ErrorCount",
+      "namespace": "AcademicGuideAI",
+      "statistic": "Sum",
+      "period": 300,
+      "evaluationPeriods": 2,
+      "threshold": 10,
+      "comparisonOperator": "GreaterThanThreshold",
+      "treatMissingData": "notBreaching"
+    }
+  ]
+}

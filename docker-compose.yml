@@ -1,0 +1,63 @@
+version: "3.8"
+
+services:
+  # ===== Frontend (React + Nginx) =====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: academic-guide-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - academic-network
+    restart: unless-stopped
+
+  # ===== Backend (FastAPI) =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: academic-guide-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_NAME=academic_guide
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+      - UPLOAD_DIR=/app/uploads
+      - LOG_LEVEL=info
+    volumes:
+      - upload-data:/app/uploads
+      - ./.env:/app/.env
+    depends_on:
+      - mongodb
+    networks:
+      - academic-network
+    restart: unless-stopped
+
+  # ===== MongoDB =====
+  mongodb:
+    image: mongo:latest
+    container_name: academic-guide-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - academic-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+    driver: local
+  upload-data:
+    driver: local
+
+networks:
+  academic-network:
+    driver: bridge

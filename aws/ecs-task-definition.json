@@ -1,0 +1,116 @@
+{
+  "family": "academic-guide-ai",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskRole",
+  "containerDefinitions": [
+    {
+      "name": "frontend",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/academic-guide-ai-frontend:latest",
+      "portMappings": [
+        {
+          "containerPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/academic-guide-ai",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "frontend"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:80/ || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    },
+    {
+      "name": "backend",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/academic-guide-ai-backend:latest",
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        { "name": "CHROMA_HOST", "value": "localhost" },
+        { "name": "CHROMA_PORT", "value": "8000" },
+        { "name": "CORS_ORIGINS", "value": "*" },
+        { "name": "UPLOAD_DIR", "value": "/app/uploads" },
+        { "name": "LOG_LEVEL", "value": "info" },
+        { "name": "OPENAI_MODEL", "value": "gpt-4o-mini" }
+      ],
+      "secrets": [
+        {
+          "name": "OPENAI_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:academic-guide-ai/openai-api-key"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/academic-guide-ai",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "backend"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:8000/api/health || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    },
+    {
+      "name": "chromadb",
+      "image": "chromadb/chroma:latest",
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        { "name": "IS_PERSISTENT", "value": "TRUE" },
+        { "name": "ANONYMIZED_TELEMETRY", "value": "FALSE" }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "chroma-data",
+          "containerPath": "/chroma/chroma"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/academic-guide-ai",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "chromadb"
+        }
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "name": "chroma-data",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "EFS_FILE_SYSTEM_ID",
+        "rootDirectory": "/chromadb",
+        "transitEncryption": "ENABLED"
+      }
+    }
+  ]
+}
